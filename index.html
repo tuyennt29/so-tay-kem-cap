@@ -130,6 +130,10 @@ select:disabled{opacity:.6}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;z-index:30;max-width:90vw}
 #toast[hidden]{display:none}
 footer{border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+#login{position:fixed;inset:0;z-index:50;background:var(--y);display:grid;place-items:center;padding:16px;overflow-y:auto}
+#login .lg{background:var(--bg);color:var(--ink);width:min(400px,100%);border-radius:18px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:14px}
+#login h1{font-size:26px}
+.lgseg{display:grid;grid-template-columns:1fr 1fr}.lgseg button{min-height:56px;font-size:20px;font-weight:800}
 /* luyện tư duy */
 .drills{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .dcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--card)}
@@ -335,7 +339,7 @@ const pct=x=>x==null?'—':Math.round(x*100)+'%';
 const num=(x,d=1)=>x==null?'—':(Math.round(x*10**d)/10**d).toLocaleString('vi-VN');
 const ROLE={mgr:'Quản lý',staff:'Nhân viên'};
 
-let localMode=false,db=null,user=null,owner=false,role='staff',canWrite=true,round='d0',areaF='',linked=false;
+let localMode=false,remoteWho=null,db=null,user=null,owner=false,role='staff',canWrite=true,round='d0',areaF='',linked=false;
 const S={cfg:{},road:{},assess:{},tasks:[],sessions:[],aar:[]};
 
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
@@ -378,12 +382,13 @@ const overdue=t=>isDate(t.due)&&t.due<today()&&!['cho_duyet','xong'].includes(t.
 function header(){
   $('#sub').textContent='Chuyên viên cấp cao Đào tạo Văn hóa'+(S.cfg.staff?' · '+S.cfg.staff:'');
   const rb=$('#rolebox');
-  if(owner){rb.innerHTML=`<div class="seg" role="group" aria-label="Vai trò"><button data-role="mgr" aria-pressed="${role==='mgr'}">Quản lý</button><button data-role="staff" aria-pressed="${role==='staff'}" title="Xem thử giao diện nhân viên — thao tác vẫn ghi dữ liệu thật">Nhân viên (xem thử)</button></div>`}
-  else rb.innerHTML=`<span class="pill">Vai trò: ${ROLE[role]}</span>`;
+  const acct=remoteWho?`<span class="pill">Tài khoản: ${esc(remoteWho)}</span><button class="btn sm" data-pw>Đổi mật khẩu</button><button class="btn sm" data-out>Đăng xuất</button>`:'';
+  if(owner){rb.innerHTML=acct+`<div class="seg" role="group" aria-label="Vai trò"><button data-role="mgr" aria-pressed="${role==='mgr'}">Quản lý</button><button data-role="staff" aria-pressed="${role==='staff'}" title="Xem thử giao diện nhân viên — thao tác vẫn ghi dữ liệu thật">Nhân viên (xem thử)</button></div>`}
+  else rb.innerHTML=acct+`<span class="pill">Vai trò: ${ROLE[role]}</span>`;
   $('#setbtn').hidden=role!=='mgr';
   $('#ro').innerHTML=localMode?`<div class="banner">Bản chạy độc lập: dữ liệu đang lưu trên trình duyệt của máy này, chưa đồng bộ giữa các máy.</div>`:!canWrite?`<div class="banner">Bạn đang ở quyền chỉ xem. Để cùng ghi dữ liệu, quản lý cần chia sẻ trang này với quyền <b>Contributor</b> (hoặc cao hơn).</div>`:(!db&&linked?`<div class="banner">Chưa kết nối được kho dữ liệu. Hãy mở trang khi đã đăng nhập Claude.</div>`:'');
 }
-$('#rolebox').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(!b)return;role=b.dataset.role;renderAll()});
+$('#rolebox').addEventListener('click',e=>{if(e.target.closest('[data-out]'))return logout();if(e.target.closest('[data-pw]'))return pwForm(false);const b=e.target.closest('[data-role]');if(!b)return;role=b.dataset.role;renderAll()});
 $('#setbtn').addEventListener('click',()=>openSettings());
 
 /* ---------- Tổng quan ---------- */
@@ -564,7 +569,7 @@ function fieldHtml(f){
   if(f.ro)ctl=`<div class="ro">${v?esc(v):'<span class="mut">—</span>'}</div>`;
   else if(f.type==='ta')ctl=`<textarea id="${id}" name="${f.k}">${esc(v)}</textarea>`;
   else if(f.type==='select')ctl=`<select id="${id}" name="${f.k}">${f.k==='lvl'?'<option value="">Theo mức ủy quyền của mảng</option>':''}${f.opts.map(([a,b])=>`<option value="${esc(a)}"${String(v)===String(a)?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
-  else ctl=`<input id="${id}" name="${f.k}" type="${f.type==='date'?'date':'text'}" value="${esc(v)}">`;
+  else ctl=`<input id="${id}" name="${f.k}" type="${f.type==='date'?'date':f.type==='pw'?'password':'text'}" value="${esc(v)}"${f.type==='pw'?' autocomplete="new-password"':''}>`;
   return `<div class="f${f.full?' full':''}"><label for="${id}">${esc(f.l)}</label>${ctl}${f.h?`<div class="h">${esc(f.h)}</div>`:''}</div>`;
 }
 let lastFocus=null;
@@ -786,9 +791,70 @@ function makeLocal(){
   const usr={isOwner:async()=>true,can:async()=>true,canEdit:async()=>true};
   return {use:async n=>n==='db'?db:n==='user'?usr:n==='downloads'?dls:null};
 }
-(async()=>{
-  let C=window.claude;
-  if(!C||!C.use){C=makeLocal();localMode=true}
+/* ---------- đăng nhập & đồng bộ qua máy chủ (Cloudflare) ---------- */
+let TOKEN=null;try{TOKEN=localStorage.getItem('stkc:tok')}catch(e){}
+const setTok=t=>{TOKEN=t;try{t?localStorage.setItem('stkc:tok',t):localStorage.removeItem('stkc:tok')}catch(e){}};
+async function api(m,path,body){
+  let r;try{r=await fetch('/api/'+path,{method:m,cache:'no-store',headers:{'content-type':'application/json',...(TOKEN?{authorization:'Bearer '+TOKEN}:{})},body:body?JSON.stringify(body):undefined})}catch(e){throw{code:'unavailable',message:'Mất kết nối mạng'}}
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&path!=='login'){logout();throw{code:'revoked',message:'Phiên đăng nhập đã hết'}}
+  if(!r.ok)throw{code:r.status===400?'invalid_argument':'unavailable',message:j.error||('Lỗi '+r.status),status:r.status};
+  return j;
+}
+function logout(){setTok(null);location.reload()}
+function makeRemote(who){
+  const L=[],pend={},seq={};let all={},ver='';
+  const notify=()=>{for(const f of L)f()};
+  const view=()=>{const a={...all};for(const p in pend){if(pend[p]===null)delete a[p];else a[p]=pend[p]}return a};
+  const meta={fromCache:false,hasPendingWrites:false};
+  const snap=(p,a)=>({id:p.split('/').pop(),exists:p in a,data:()=>a[p],metadata:meta});
+  const pull=()=>api('GET','docs?v='+encodeURIComponent(ver)).then(j=>{if(!j.same){all=j.docs||{};ver=j.v;notify()}if(syncOk)setSync('Đã đồng bộ','ok')});
+  let syncOk=false;const first=pull().then(()=>{syncOk=true});
+  setInterval(()=>{if(!document.hidden)pull().catch(()=>setSync('Mất kết nối, đang thử lại…','warn'))},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull().catch(()=>{})});
+  async function write(p,d){const my=seq[p]=(seq[p]||0)+1;pend[p]=d===null?null:JSON.parse(JSON.stringify(d));notify();
+    try{if(d===null){await api('DELETE','doc?path='+encodeURIComponent(p));delete all[p]}else{await api('PUT','doc',{path:p,data:d});all[p]=JSON.parse(JSON.stringify(d))}}
+    catch(e){if(seq[p]===my){delete pend[p];notify()}throw e}
+    if(seq[p]===my)delete pend[p];}
+  const fail=err=>e=>err&&err({code:'unavailable',message:(e&&e.message)||'Lỗi tải dữ liệu'});
+  const db={doc:p=>({id:p.split('/').pop(),path:p,get:async()=>{await first;return snap(p,view())},set:d=>write(p,d),delete:()=>write(p,null),
+      onSnapshot:(n,err)=>{const f=()=>n(snap(p,view()));first.then(()=>{L.push(f);f()},fail(err));return()=>{}}}),
+    collection:c=>({path:c,doc:id=>({id:id||(Date.now().toString(36)+Math.random().toString(36).slice(2,8))}),
+      onSnapshot:(n,err)=>{const depth=c.split('/').length+1;const f=()=>{const a=view(),docs=Object.keys(a).filter(k=>k.startsWith(c+'/')&&k.split('/').length===depth).map(k=>snap(k,a));n({docs,size:docs.length,empty:!docs.length,metadata:meta})};first.then(()=>{L.push(f);f()},fail(err));return()=>{}}})};
+  const dls={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return{status:'saved'}}};
+  const usr={isOwner:async()=>who==='TT',can:async()=>true,canEdit:async()=>who==='TT'};
+  return {use:async n=>n==='db'?db:n==='user'?usr:n==='downloads'?dls:null};
+}
+function pwForm(first){
+  openForm({title:first?'Đặt mật khẩu riêng':'Đổi mật khẩu',info:first?'<div class="info sm">Đây là lần đăng nhập đầu bằng mật khẩu chung. Hãy đặt mật khẩu riêng (ít nhất 8 ký tự) để tiếp tục.</div>':'',
+    fields:[...(first?[]:[{k:'old',l:'Mật khẩu hiện tại',type:'pw',full:1}]),{k:'n1',l:'Mật khẩu mới',type:'pw',full:1},{k:'n2',l:'Nhập lại mật khẩu mới',type:'pw',full:1}],
+    actions:[{label:'Lưu mật khẩu',kind:'pri',req:['n1','n2'],fn:async v=>{
+      if(v.n1!==v.n2){toast('Hai lần nhập mật khẩu mới chưa khớp.');return false}
+      try{const j=await api('POST','password',{old:v.old||'',new:v.n1});setTok(j.token);toast('Đã lưu mật khẩu mới.');if(first)enterRemote(j.who);return true}
+      catch(e){toast(e.message||'Không đổi được mật khẩu');return false}}}]});
+  if(first){const m=$('#modal');m.onclick=(o=>e=>{if(e.target===m||e.target.closest('[data-x]'))return;o(e)})(m.onclick);const x=m.querySelector('[data-x]');x&&x.remove()}
+}
+function showLogin(msg){
+  let who='TT';const box=document.createElement('div');box.id='login';
+  box.innerHTML=`<form class="lg"><h1>Sổ tay kèm cặp 90 ngày</h1><p class="mut">Chọn tài khoản và nhập mật khẩu</p><div class="seg lgseg" role="group" aria-label="Tài khoản"><button type="button" data-u="TT" aria-pressed="true">TT</button><button type="button" data-u="TD" aria-pressed="false">TD</button></div><div class="f"><label for="lpw">Mật khẩu</label><input id="lpw" type="password" autocomplete="current-password" required></div><p class="bad sm" id="lerr" role="alert">${esc(msg||'')}</p><button class="btn pri" style="width:100%">Đăng nhập</button></form>`;
+  document.body.appendChild(box);document.body.classList.add('lock');setTimeout(()=>$('#lpw').focus(),30);
+  box.querySelector('.lgseg').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;who=b.dataset.u;for(const x of box.querySelectorAll('[data-u]'))x.setAttribute('aria-pressed',x===b);$('#lpw').focus()});
+  box.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const btn=box.querySelector('.btn.pri'),pw=$('#lpw').value;if(!pw)return;btn.disabled=true;$('#lerr').textContent='';
+    try{const j=await api('POST','login',{u:who,p:pw});setTok(j.token);box.remove();document.body.classList.remove('lock');if(j.mustChange)pwForm(true);else enterRemote(j.who)}
+    catch(er){$('#lerr').textContent=er.message||'Không đăng nhập được'}btn.disabled=false});
+}
+function enterRemote(who){remoteWho=who;start(makeRemote(who))}
+async function boot(){
+  if(window.claude&&window.claude.use)return start(window.claude);
+  let r=null;try{r=await fetch('/api/me',{cache:'no-store',headers:TOKEN?{authorization:'Bearer '+TOKEN}:{}})}catch(e){}
+  if(!r||r.status===404||!(r.headers.get('content-type')||'').includes('json')){localMode=true;return start(makeLocal())}
+  if(r.ok){const j=await r.json();return enterRemote(j.who)}
+  let msg='';if(r.status!==401){try{msg=(await r.json()).error||''}catch(e){}}
+  setTok(null);setSync('Chưa đăng nhập','warn');showLogin(msg);
+}
+let started=false;
+async function start(C){
+  if(started)return;started=true;
   linked=true;
   const tm=setTimeout(()=>setSync('Chưa kết nối được dữ liệu, có thể chưa cập nhật','warn'),10000);
   try{user=await C.use('user')}catch(e){user=null}
@@ -804,7 +870,8 @@ function makeLocal(){
   subCol('tasks','tasks',done);subCol('sessions','sessions',done);subCol('aar','aar',done);
   {let f=0;db.collection('drills').onSnapshot(s=>{S.drills=s.docs.map(d=>({...structuredClone(d.data()),id:d.id}));if(!s.metadata.fromCache){dLoaded=true;if(!f){f=1;done()}}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
   {let f=0;db.collection('drillwork').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.work=m;if(drillId&&!wDirty){W=structuredClone(m[drillId]||blankW());for(const k of ['ideas','groups','plan'])W[k]=W[k]||[]}if(!s.metadata.fromCache&&!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
-})();
+}
+boot();
 }
 </script>
 </body>
