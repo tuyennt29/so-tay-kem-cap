@@ -667,8 +667,8 @@ function vDrill(){
   paint('#v-luyen-tu-duy',`<button class="btn sm" data-dact="back">← Danh sách đề bài</button>${hero}<h2>${role==='mgr'?'Phương án của nhân viên':'Phương án của em'}</h2>${stepper}${pane}${fbHtml}`);
 }
 
-function moveCards(ids,zone){for(const g of W.groups)g.cards=(g.cards||[]).filter(x=>!ids.includes(x));
-  if(zone!=='kho'){const g=W.groups.find(x=>x.id===zone);if(g)g.cards.push(...ids)}sel.clear();saveW();vDrill()}
+function moveCards(ids,zone,before){for(const g of W.groups)g.cards=(g.cards||[]).filter(x=>!ids.includes(x));
+  if(zone!=='kho'){const g=W.groups.find(x=>x.id===zone);if(g){const i=before?g.cards.indexOf(before):-1;if(i<0)g.cards.push(...ids);else g.cards.splice(i,0,...ids)}}sel.clear();saveW();vDrill()}
 function drillForm(d){openForm({title:d?'Sửa đề bài':'Giao đề bài mới',info:d?'':'<div class="info sm">Gợi ý: chọn tình huống thật trong công việc, vừa sức, làm trong 1–3 ngày. Ví dụ: "Lập kế hoạch tổ chức lớp đào tạo văn hóa cho tân binh tại một Vùng".</div>',
   fields:[{k:'title',l:'Đề bài',v:d&&d.title,full:1},{k:'brief',l:'Bối cảnh / mô tả',type:'ta',v:d&&d.brief,full:1},{k:'req',l:'Yêu cầu hoặc gợi ý thêm (nếu có)',type:'ta',v:d&&d.req,full:1},{k:'due',l:'Hạn nộp',type:'date',v:d&&d.due}],
   actions:[{label:d?'Lưu đề bài':'Giao đề',kind:'pri',req:['title'],fn:v=>{const id=d?d.id:newId('drills');const {id:_,...b}=d||{};return save('drills/'+id,{...b,title:v.title.trim(),brief:v.brief,req:v.req,due:v.due||'',createdAt:b.createdAt||stamp()})}}]})}
@@ -730,11 +730,13 @@ function drillClick(e){
 document.addEventListener('pointerdown',e=>{const c=e.target.closest('button.dr[data-card]');if(!c||!canW()||e.button>0)return;drag={id:c.dataset.card,x:e.clientX,y:e.clientY,el:c,moved:false,ghost:null,zone:null}});
 document.addEventListener('pointermove',e=>{if(!drag)return;
   if(!drag.moved){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.moved=true;const g=drag.el.cloneNode(true);g.classList.add('ghost');g.classList.remove('sel');g.style.width=drag.el.offsetWidth+'px';document.body.appendChild(g);drag.ghost=g}
-  drag.ghost.style.left=(e.clientX-24)+'px';drag.ghost.style.top=(e.clientY-18)+'px';
+  drag.cx=e.clientX;drag.cy=e.clientY;drag.ghost.style.left=(e.clientX-24)+'px';drag.ghost.style.top=(e.clientY-18)+'px';
   const el=document.elementFromPoint(e.clientX,e.clientY),z=el&&el.closest('[data-zone]');
   if(drag.zone&&drag.zone!==z)drag.zone.classList.remove('over');if(z)z.classList.add('over');drag.zone=z;e.preventDefault()},{passive:false});
 function endDrag(drop){if(!drag)return;const d=drag;drag=null;if(d.ghost)d.ghost.remove();if(d.zone)d.zone.classList.remove('over');
-  if(d.moved){justDragged=true;setTimeout(()=>justDragged=false,80);if(drop&&d.zone){const ids=sel.has(d.id)?[...sel]:[d.id];moveCards(ids,d.zone.dataset.zone)}}}
+  if(d.moved){justDragged=true;setTimeout(()=>justDragged=false,80);if(drop&&d.zone){const ids=sel.has(d.id)?[...sel]:[d.id];let before=null;
+    for(const c of d.zone.querySelectorAll('button.dr[data-card]')){if(ids.includes(c.dataset.card))continue;const r=c.getBoundingClientRect();if(d.cy<r.top+r.height/2){before=c.dataset.card;break}}
+    moveCards(ids,d.zone.dataset.zone,before)}}}
 document.addEventListener('pointerup',()=>endDrag(true));
 document.addEventListener('pointercancel',()=>endDrag(false));
 document.querySelector('main').addEventListener('input',e=>{const el=e.target,pf=el.dataset&&el.dataset.pf;if(!pf||!canW()||!W)return;const [si,ri,f]=pf.split('|'),s=W.plan[+si];if(!s)return;
