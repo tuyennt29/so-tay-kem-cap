@@ -176,7 +176,7 @@ button.dr:focus-visible{outline:3px solid var(--blue)}
 .plan th{white-space:nowrap}
 .plan td{padding:6px 4px}
 .plan input,.plan select,.plan textarea{min-height:38px;padding:6px 8px;font-size:14px}
-.plan textarea{min-height:38px;height:38px}
+.plan textarea{min-height:38px;height:38px;resize:none;overflow:hidden;line-height:1.4;field-sizing:content}
 .plan .secrow td{background:var(--soft);font-weight:800}
 .plan .secrow input{font-weight:800}
 .bad{color:var(--bad)}
@@ -652,18 +652,19 @@ function vDrill(){
   } else {
     const miss=W.plan.flatMap(s=>s.rows||[]),mo=miss.filter(r=>!String(r.owner||'').trim()).length,mdue=miss.filter(r=>!r.due).length;
     const ro=v=>`<span style="white-space:pre-wrap">${esc(v||'')}</span>`;
-    const rows=W.plan.map((s,si)=>`<tr class="secrow"><td>${rom(si)}</td><td colspan="6">${ed?`<input data-pf="${si}|-|name" value="${esc(s.name)}" aria-label="Tên hạng mục lớn ${rom(si)}">`:esc(s.name)}</td><td>${ed?`<span class="meta" style="flex-wrap:nowrap"><button class="btn sm" data-addrow="${si}" aria-label="Thêm dòng">＋</button><button class="btn sm danger" data-delsec="${si}" aria-label="Xoá hạng mục lớn">×</button></span>`:''}</td></tr>`+
-      (s.rows||[]).map((r,ri)=>`<tr><td class="n">${ri+1}</td>${ed?`<td><input data-pf="${si}|${ri}|item" value="${esc(r.item)}" aria-label="Hạng mục"></td><td><textarea data-pf="${si}|${ri}|desc" aria-label="Mô tả chi tiết">${esc(r.desc)}</textarea></td><td><input data-pf="${si}|${ri}|owner" value="${esc(r.owner)}" aria-label="Người phụ trách"></td><td><input type="date" data-pf="${si}|${ri}|due" value="${esc(r.due)}" aria-label="Thời hạn"></td><td><select data-pf="${si}|${ri}|st" aria-label="Trạng thái kết quả">${PST.map(p=>`<option${r.st===p?' selected':''}>${p}</option>`).join('')}</select></td><td><input data-pf="${si}|${ri}|note" value="${esc(r.note)}" aria-label="Ghi chú"></td><td><button class="btn sm danger" data-delrow="${si}|${ri}" aria-label="Xoá dòng">×</button></td>`
-      :`<td>${ro(r.item)}</td><td>${ro(r.desc)}</td><td>${ro(r.owner)}</td><td>${esc(fmtD(r.due))}</td><td>${esc(r.st)}</td><td>${ro(r.note)}</td><td></td>`}</tr>`).join('')).join('');
+    const rows=W.plan.map((s,si)=>`<tr class="secrow"><td>${rom(si)}</td><td colspan="7">${ed?`<input data-pf="${si}|-|name" value="${esc(s.name)}" aria-label="Tên hạng mục lớn ${rom(si)}">`:esc(s.name)}</td><td>${ed?`<span class="meta" style="flex-wrap:nowrap"><button class="btn sm" data-addrow="${si}" aria-label="Thêm dòng">＋</button><button class="btn sm danger" data-delsec="${si}" aria-label="Xoá hạng mục lớn">×</button></span>`:''}</td></tr>`+
+      (s.rows||[]).map((r,ri)=>`<tr><td class="n">${ri+1}</td>${ed?`<td><textarea rows="1" data-pf="${si}|${ri}|item" aria-label="Hạng mục">${esc(r.item)}</textarea></td><td><textarea rows="1" data-pf="${si}|${ri}|desc" aria-label="Mô tả chi tiết">${esc(r.desc)}</textarea></td><td><textarea rows="1" data-pf="${si}|${ri}|owner" aria-label="Người phụ trách">${esc(r.owner)}</textarea></td><td><textarea rows="1" data-pf="${si}|${ri}|coop" aria-label="Người phối hợp">${esc(r.coop)}</textarea></td><td><input type="date" data-pf="${si}|${ri}|due" value="${esc(r.due)}" aria-label="Thời hạn"></td><td><select data-pf="${si}|${ri}|st" aria-label="Trạng thái kết quả">${PST.map(p=>`<option${r.st===p?' selected':''}>${p}</option>`).join('')}</select></td><td><textarea rows="1" data-pf="${si}|${ri}|note" aria-label="Ghi chú">${esc(r.note)}</textarea></td><td><button class="btn sm danger" data-delrow="${si}|${ri}" aria-label="Xoá dòng">×</button></td>`
+      :`<td>${ro(r.item)}</td><td>${ro(r.desc)}</td><td>${ro(r.owner)}</td><td>${ro(r.coop)}</td><td>${esc(fmtD(r.due))}</td><td>${esc(r.st)}</td><td>${ro(r.note)}</td><td></td>`}</tr>`).join('')).join('');
     pane=`<div class="bar" style="margin-bottom:10px"><p class="mut sm">${W.plan.length} hạng mục lớn · ${nR} đầu việc${nR?` · <span class="${mo?'bad':''}">${mo} dòng chưa có người phụ trách</span> · <span class="${mdue?'bad':''}">${mdue} dòng chưa có thời hạn</span>`:''}</p>
     <div class="who">${ed?`<button class="btn pri" data-dact="fromqh">Lấy từ Quy hoạch</button><button class="btn" data-dact="addsec">＋ Hạng mục lớn</button>`:''}${nR||W.plan.length?`<button class="btn" data-dact="copy">Sao chép bảng</button>${dl?'<button class="btn" data-dact="xlsx">Tải file Excel</button>':''}`:''}</div></div>
-    ${W.plan.length?`<div class="scroll"><table class="plan"><thead><tr><th>STT</th><th style="width:20%">Hạng mục</th><th style="width:26%">Mô tả chi tiết</th><th>Người phụ trách</th><th>Thời hạn</th><th>Trạng thái kết quả</th><th>Ghi chú</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${W.plan.length?`<div class="scroll"><table class="plan"><thead><tr><th>STT</th><th style="width:20%">Hạng mục</th><th style="width:26%">Mô tả chi tiết</th><th>Người phụ trách</th><th>Người phối hợp</th><th>Thời hạn</th><th>Trạng thái kết quả</th><th>Ghi chú</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
      :`<div class="empty">${ed?'Chưa có kế hoạch. Bấm <b>Lấy từ Quy hoạch</b>: mỗi nhóm thành một hạng mục lớn, mỗi thẻ thành một đầu việc.':'Nhân viên chưa lập kế hoạch.'}</div>`}`;
   }
   const fb=d.fb||{};
   const fbHtml=`<div class="sec"><h2 style="margin-bottom:12px">Nhận xét của quản lý</h2>${fb.at?`<div class="fbg">${STEPS.map(s=>`<div class="card"><b>${s.n}</b><div class="score">${fb['s_'+s.k]?esc(fb['s_'+s.k])+'/5':'—'}</div><p style="white-space:pre-wrap">${esc(fb['c_'+s.k]||'')}</p></div>`).join('')}</div>${fb.all?`<div class="card" style="margin-top:12px"><b>Nhận xét chung</b><p style="white-space:pre-wrap;margin-top:4px">${esc(fb.all)}</p></div>`:''}<p class="mut sm" style="margin-top:8px">Nhận xét lúc ${esc(fb.at)}</p>`
     :`<p class="mut">${role==='mgr'?'Chưa nhận xét. Bấm "Viết nhận xét" ở khung đề bài.':'Anh chưa nhận xét. Nộp phương án khi em thấy đã sẵn sàng.'}</p>`}
     <div class="grid g4" style="margin-top:14px">${STEPS.map(s=>`<div class="sm mut"><b>Tiêu chí ${s.n}:</b> ${RUB[s.k]}</div>`).join('')}</div></div>`;
+  setTimeout(()=>document.querySelectorAll('.plan textarea').forEach(grow),0);
   paint('#v-luyen-tu-duy',`<button class="btn sm" data-dact="back">← Danh sách đề bài</button>${hero}<h2>${role==='mgr'?'Phương án của nhân viên':'Phương án của em'}</h2>${stepper}${pane}${fbHtml}`);
 }
 
@@ -675,14 +676,14 @@ function drillForm(d){openForm({title:d?'Sửa đề bài':'Giao đề bài mớ
 function fbForm(d){const fb=d.fb||{},sc=[['','—'],...[5,4,3,2,1].map(i=>[i,String(i)])];
   openForm({title:'Nhận xét: '+d.title,fields:STEPS.flatMap(s=>[{k:'s_'+s.k,l:'Điểm '+s.n+' (1–5)',type:'select',opts:sc,v:fb['s_'+s.k]||''},{k:'c_'+s.k,l:'Nhận xét '+s.n,type:'ta',v:fb['c_'+s.k],h:RUB[s.k]}]).concat([{k:'all',l:'Nhận xét chung và gợi ý lần sau',type:'ta',v:fb.all,full:1}]),
   actions:[{label:'Gửi nhận xét',kind:'pri',fn:v=>{const cur=S.drills.find(x=>x.id===d.id);if(!cur)return false;const {id:_,...b}=cur;return save('drills/'+d.id,{...b,fb:{...v,at:stamp()}})}}]})}
-function planRows(){const d=S.drills.find(x=>x.id===drillId)||{};const out=[['KẾ HOẠCH: '+(d.title||'')],['Người lập: '+(S.cfg.staff||'')+' · Xuất ngày '+fmtD(today())],[],['STT','Hạng mục','Mô tả chi tiết','Người phụ trách','Thời hạn','Trạng thái kết quả','Ghi chú']],secs=[];
-  W.plan.forEach((s,si)=>{secs.push(out.length);out.push([rom(si),s.name||'','','','','','']);(s.rows||[]).forEach((r,ri)=>out.push([ri+1,r.item||'',r.desc||'',r.owner||'',fmtD(r.due),r.st||'',r.note||'']))});return {out,secs}}
+function planRows(){const d=S.drills.find(x=>x.id===drillId)||{};const out=[['KẾ HOẠCH: '+(d.title||'')],['Người lập: '+(S.cfg.staff||'')+' · Xuất ngày '+fmtD(today())],[],['STT','Hạng mục','Mô tả chi tiết','Người phụ trách','Người phối hợp','Thời hạn','Trạng thái kết quả','Ghi chú']],secs=[];
+  W.plan.forEach((s,si)=>{secs.push(out.length);out.push([rom(si),s.name||'','','','','','','']);(s.rows||[]).forEach((r,ri)=>out.push([ri+1,r.item||'',r.desc||'',r.owner||'',r.coop||'',fmtD(r.due),r.st||'',r.note||'']))});return {out,secs}}
 let xl=null;
 function loadXLSX(){return xl||(xl=new Promise((res,rej)=>{if(window.XLSX)return res(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{xl=null;rej(new Error('load'))};document.head.appendChild(s)}))}
 async function exportXlsx(){
   try{const X=await loadXLSX(),{out,secs}=planRows(),ws=X.utils.aoa_to_sheet(out);
-    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:6}},{s:{r:1,c:0},e:{r:1,c:6}},...secs.map(r=>({s:{r,c:1},e:{r,c:6}}))];
-    ws['!cols']=[{wch:6},{wch:32},{wch:48},{wch:20},{wch:12},{wch:18},{wch:28}];
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:7}},{s:{r:1,c:0},e:{r:1,c:7}},...secs.map(r=>({s:{r,c:1},e:{r,c:7}}))];
+    ws['!cols']=[{wch:6},{wch:32},{wch:48},{wch:20},{wch:20},{wch:12},{wch:18},{wch:28}];
     const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Ke hoach');
     const buf=X.write(wb,{bookType:'xlsx',type:'array'});
     const d=S.drills.find(x=>x.id===drillId)||{},name=('Ke-hoach-'+(d.title||'de-bai')).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\w-]+/g,'-').slice(0,60)+'.xlsx';
@@ -701,7 +702,7 @@ function drillClick(e){
   if(x=q('[data-editidea]')){const it=idea(x.dataset.editidea);if(it)openForm({title:'Sửa thẻ',fields:[{k:'t',l:'Nội dung thẻ',type:'ta',v:it.t,full:1}],actions:[{label:'Lưu',kind:'pri',req:['t'],fn:v=>{it.t=v.t.trim();saveW();vDrill();return true}}]});return true}
   if(x=q('[data-rengrp]')){const g=W.groups.find(y=>y.id===x.dataset.rengrp);if(g)openForm({title:'Đổi tên nhóm',fields:[{k:'n',l:'Tên nhóm',v:g.name,full:1}],actions:[{label:'Lưu',kind:'pri',req:['n'],fn:v=>{g.name=v.n.trim();saveW();vDrill();return true}}]});return true}
   if(x=q('[data-delgrp]')){if(!x.dataset.armed){x.dataset.armed='1';x.textContent='Xoá?';return true}W.groups=W.groups.filter(g=>g.id!==x.dataset.delgrp);saveW();vDrill();return true}
-  if(x=q('[data-addrow]')){const s=W.plan[+x.dataset.addrow];if(s){(s.rows=s.rows||[]).push({id:uid(),item:'',desc:'',owner:'',due:'',st:PST[0],note:''});saveW();vDrill()}return true}
+  if(x=q('[data-addrow]')){const s=W.plan[+x.dataset.addrow];if(s){(s.rows=s.rows||[]).push({id:uid(),item:'',desc:'',owner:'',coop:'',due:'',st:PST[0],note:''});saveW();vDrill()}return true}
   if(x=q('[data-delrow]')){const [si,ri]=x.dataset.delrow.split('|').map(Number);if(W.plan[si]){W.plan[si].rows.splice(ri,1);saveW();vDrill()}return true}
   if(x=q('[data-delsec]')){if(!x.dataset.armed){x.dataset.armed='1';x.textContent='Xoá?';return true}W.plan.splice(+x.dataset.delsec,1);saveW();vDrill();return true}
   if(!(x=q('[data-dact]')))return false;
@@ -718,7 +719,7 @@ function drillClick(e){
     case 'addgrp':openForm({title:'Thêm nhóm',info:'<div class="info sm">Đặt tên nhóm theo cách quy hoạch em chọn, ví dụ "Chuẩn bị", "Truyền thông", "Hậu cần".</div>',fields:[{k:'n',l:'Tên nhóm',full:1}],actions:[{label:'Thêm',kind:'pri',req:['n'],fn:v=>{W.groups.push({id:uid(),name:v.n.trim(),cards:[]});saveW();vDrill();return true}}]});break;
     case 'fromqh':{if(!W.groups.length){toast('Chưa có nhóm nào ở bước Quy hoạch.');break}
       if(W.plan.length&&!x.dataset.armed){x.dataset.armed='1';x.textContent='Bấm lần nữa để thay kế hoạch hiện có';break}
-      W.plan=W.groups.map(g=>({id:uid(),name:g.name,rows:(g.cards||[]).map(idea).filter(Boolean).map(i=>({id:uid(),item:i.t,desc:'',owner:'',due:'',st:PST[0],note:''}))}));saveW();vDrill();toast('Đã chuyển '+W.groups.length+' nhóm sang kế hoạch');break}
+      W.plan=W.groups.map(g=>({id:uid(),name:g.name,rows:(g.cards||[]).map(idea).filter(Boolean).map(i=>({id:uid(),item:i.t,desc:'',owner:'',coop:'',due:'',st:PST[0],note:''}))}));saveW();vDrill();toast('Đã chuyển '+W.groups.length+' nhóm sang kế hoạch');break}
     case 'addsec':W.plan.push({id:uid(),name:'Hạng mục mới',rows:[]});saveW();vDrill();break;
     case 'copy':{const txt=planRows().out.map(r=>r.map(c=>String(c).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n');
       navigator.clipboard.writeText(txt).then(()=>toast('Đã sao chép. Dán thẳng vào Excel là ra bảng.'),()=>toast('Trình duyệt chặn sao chép.'));break}
@@ -740,7 +741,8 @@ function endDrag(drop){if(!drag)return;const d=drag;drag=null;if(d.ghost)d.ghost
 document.addEventListener('pointerup',()=>endDrag(true));
 document.addEventListener('pointercancel',()=>endDrag(false));
 document.querySelector('main').addEventListener('input',e=>{const el=e.target,pf=el.dataset&&el.dataset.pf;if(!pf||!canW()||!W)return;const [si,ri,f]=pf.split('|'),s=W.plan[+si];if(!s)return;
-  if(ri==='-')s.name=el.value;else if(s.rows[+ri])s.rows[+ri][f]=el.value;saveW()});
+  if(ri==='-')s.name=el.value;else if(s.rows[+ri])s.rows[+ri][f]=el.value;if(el.tagName==='TEXTAREA')grow(el);saveW()});
+function grow(el){el.style.height='auto';el.style.height=Math.max(38,el.scrollHeight+2)+'px'}
 
 /* ---------- events ---------- */
 document.querySelector('main').addEventListener('click',e=>{
