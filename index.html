@@ -718,8 +718,19 @@ function drillClick(e){
       for(const s of ls)W.ideas.push({id:uid(),t:s,c:COLORS[W.ideas.length%COLORS.length]});el.value='';el.blur();saveW();vDrill();toast('Đã thêm '+ls.length+' thẻ');break}
     case 'addgrp':openForm({title:'Thêm nhóm',info:'<div class="info sm">Đặt tên nhóm theo cách quy hoạch em chọn, ví dụ "Chuẩn bị", "Truyền thông", "Hậu cần".</div>',fields:[{k:'n',l:'Tên nhóm',full:1}],actions:[{label:'Thêm',kind:'pri',req:['n'],fn:v=>{W.groups.push({id:uid(),name:v.n.trim(),cards:[]});saveW();vDrill();return true}}]});break;
     case 'fromqh':{if(!W.groups.length){toast('Chưa có nhóm nào ở bước Quy hoạch.');break}
-      if(W.plan.length&&!x.dataset.armed){x.dataset.armed='1';x.textContent='Bấm lần nữa để thay kế hoạch hiện có';break}
-      W.plan=W.groups.map(g=>({id:uid(),name:g.name,rows:(g.cards||[]).map(idea).filter(Boolean).map(i=>({id:uid(),item:i.t,desc:'',owner:'',coop:'',due:'',st:PST[0],note:''}))}));saveW();vDrill();toast('Đã chuyển '+W.groups.length+' nhóm sang kế hoạch');break}
+      let nS=0,nR=0,nU=0;
+      for(const g of W.groups){
+        let s=W.plan.find(z=>z.gid===g.id)||W.plan.find(z=>!z.gid&&z.name===g.name);
+        if(!s){s={id:uid(),gid:g.id,name:g.name,src:g.name,rows:[]};W.plan.push(s);nS++}
+        else{s.gid=g.id;if(s.name!==g.name&&(s.src===undefined||s.name===s.src)){s.name=g.name;nU++}s.src=g.name}
+        s.rows=s.rows||[];
+        for(const i of (g.cards||[]).map(idea).filter(Boolean)){
+          let r=s.rows.find(z=>z.iid===i.id)||s.rows.find(z=>!z.iid&&z.item===i.t);
+          if(!r){s.rows.push({id:uid(),iid:i.id,src:i.t,item:i.t,desc:'',owner:'',coop:'',due:'',st:PST[0],note:''});nR++}
+          else{r.iid=i.id;if(r.item!==i.t&&(r.src===undefined||r.item===r.src)){r.item=i.t;nU++}r.src=i.t}
+        }
+      }
+      saveW();vDrill();toast(nS+nR+nU?`Đã cập nhật: ${nS} hạng mục lớn mới, ${nR} đầu việc mới, ${nU} nội dung đổi tên. Phần đã điền giữ nguyên.`:'Không có gì mới từ Quy hoạch.');break}
     case 'addsec':W.plan.push({id:uid(),name:'Hạng mục mới',rows:[]});saveW();vDrill();break;
     case 'copy':{const txt=planRows().out.map(r=>r.map(c=>String(c).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n');
       navigator.clipboard.writeText(txt).then(()=>toast('Đã sao chép. Dán thẳng vào Excel là ra bảng.'),()=>toast('Trình duyệt chặn sao chép.'));break}
