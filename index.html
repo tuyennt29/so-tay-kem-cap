@@ -42,6 +42,10 @@ nav.tabs.main a{font-size:16px;font-weight:700}
 nav.tabs.sub{margin-top:0;border-top:1px solid var(--line);background:var(--soft);border-radius:0}
 nav.tabs.sub[hidden]{display:none}
 nav.tabs.sub a{font-size:14px;padding:8px 12px}
+.dh{all:unset;cursor:grab;touch-action:none;user-select:none;padding:4px 6px;margin-right:4px;color:var(--mut);font-size:18px;line-height:1}
+.dh:focus-visible{outline:3px solid var(--blue)}
+tr.dover>td{box-shadow:inset 0 3px 0 var(--ink)}tr.dover.after>td{box-shadow:inset 0 -3px 0 var(--ink)}
+tr.dmoving{opacity:.45}
 .dbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dbar input[type=date]{width:auto}
 .plan input[type=number]{width:90px}
@@ -798,7 +802,7 @@ function vDaily(){
   const sE=it.reduce((a,r)=>a+hrs(r.est),0),sA=it.reduce((a,r)=>a+hrs(r.act),0),nP=it.filter(r=>r.phat).length;
   const ro=v=>v?`<span style="white-space:pre-wrap">${esc(v)}</span>`:'<span class="mut">—</span>';
   const pv=prevDay(),carry=st&&!it.length&&pv?unfinished(S.daily[pv]):[];
-  const rows=it.map((r,i)=>`<tr><td class="n">${i+1}</td>
+  const rows=it.map((r,i)=>`<tr data-drow="${i}"><td class="n" style="white-space:nowrap">${st?`<button class="dh" data-dh="${i}" aria-label="Kéo để đổi thứ tự" title="Kéo để đổi thứ tự">⠿</button>`:''}${i+1}</td>
    <td>${st?`<textarea rows="1" data-df="${i}|task" aria-label="Đầu việc">${esc(r.task)}</textarea>`:ro(r.task)}${r.phat?'<span class="tag y" style="display:inline-block;margin-top:4px">Phát sinh</span>':''}</td>
    <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|est" value="${esc(r.est)}" aria-label="Thời lượng dự kiến (giờ)">`:esc(fh(hrs(r.est)))}</td>
    <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|act" value="${esc(r.act)}" aria-label="Thời lượng thực tế (giờ)">`:esc(fh(hrs(r.act)))}</td>
@@ -832,6 +836,17 @@ function dailyClick(e){const t=e.target,q=s=>t.closest(s);let x;
     const miss=its.filter(r=>!hrs(r.act)||!String(r.result||'').trim()||!r.st).length;if(miss){toast(`Còn ${miss} đầu việc chưa đủ thời lượng thực tế, kết quả hoặc trạng thái.`);return true}
     D.reportAt=stamp();dVer++;flushD(dDate,dVer).then(ok=>{if(ok)toast('Đã gửi báo cáo cuối ngày.')});vDaily();return true}
   return false}
+
+let rd=null;
+document.addEventListener('pointerdown',e=>{const hd=e.target.closest('[data-dh]');if(!hd||role!=='staff'||!D||e.button>0)return;e.preventDefault();rd={from:+hd.dataset.dh,to:null,after:false,row:hd.closest('tr')};rd.row.classList.add('dmoving')});
+document.addEventListener('pointermove',e=>{if(!rd)return;e.preventDefault();for(const x of document.querySelectorAll('tr.dover'))x.classList.remove('dover','after');
+  const el=document.elementFromPoint(e.clientX,e.clientY),tr=el&&el.closest('#v-bao-cao-ngay tr[data-drow]');if(!tr){rd.to=null;return}
+  const b=tr.getBoundingClientRect();rd.to=+tr.dataset.drow;rd.after=e.clientY>b.top+b.height/2;tr.classList.add('dover');if(rd.after)tr.classList.add('after')},{passive:false});
+function endRd(ok){if(!rd)return;const r=rd;rd=null;for(const x of document.querySelectorAll('tr.dover,tr.dmoving'))x.classList.remove('dover','after','dmoving');
+  if(!ok||r.to===null)return;let to=r.to+(r.after?1:0);if(to>r.from)to--;if(to===r.from)return;const [m]=D.items.splice(r.from,1);D.items.splice(to,0,m);saveD();vDaily()}
+document.addEventListener('pointerup',()=>endRd(true));document.addEventListener('pointercancel',()=>endRd(false));
+document.addEventListener('keydown',e=>{const hd=e.target.closest&&e.target.closest('[data-dh]');if(!hd||!D||role!=='staff'||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+  const i=+hd.dataset.dh,j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=D.items.length)return;[D.items[i],D.items[j]]=[D.items[j],D.items[i]];saveD();vDaily();setTimeout(()=>{const n=document.querySelector(`[data-dh="${j}"]`);n&&n.focus()},0)});
 
 /* ---------- events ---------- */
 document.querySelector('main').addEventListener('click',e=>{
