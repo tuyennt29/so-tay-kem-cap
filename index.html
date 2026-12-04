@@ -804,14 +804,20 @@ function goDay(s){if(!isDate(s))return;if(dDirty)flushD(dDate,dVer);if(fDirty)fl
 const unfinished=d=>(d&&d.items||[]).filter(r=>String(r.task||'').trim()&&!['Hoàn thành','Hủy'].includes(r.st));
 function prevDay(){return Object.keys(S.daily).filter(k=>k<dDate&&isDate(k)).sort().pop()}
 const hasFb=f=>f&&((f.all&&f.all.trim())||Object.values(f.c||{}).some(x=>String(x||'').trim()));
+let dailyLoaded=false;
+function autoCarry(){if(role!=='staff'||!canWrite||!db||!dailyLoaded||!D||dDate<today())return;const pv=prevDay();if(!pv)return;
+  const have=new Set(D.items.map(r=>r.cid||r.id)),drop=new Set(D.dropped||[]);let n=0;
+  for(const r of (S.daily[pv].items||[])){const c=r.cid||r.id;if(r.st!=='Chuyển ngày sau'||!String(r.task||'').trim()||have.has(c)||drop.has(c))continue;
+    D.items.push({id:uid(),cid:c,from:pv,task:r.task,est:'',act:'',result:'',st:'',phat:false});n++}
+  if(n){saveD();toast(`Đã tự chuyển ${n} việc "Chuyển ngày sau" từ ${dd(pv).replace(/&#39;/g,"'")} sang hôm nay.`)}}
 function vDaily(){
-  if(!D||!F)loadDay();
+  if(!D||!F)loadDay();autoCarry();
   const st=role==='staff'&&canWrite&&!!db,mg=role==='mgr'&&canWrite&&!!db,it=D.items;
   const sE=it.reduce((a,r)=>a+hrs(r.est),0),sA=it.reduce((a,r)=>a+hrs(r.act),0),nP=it.filter(r=>r.phat).length;
   const ro=v=>v?`<span style="white-space:pre-wrap">${esc(v)}</span>`:'<span class="mut">—</span>';
-  const pv=prevDay(),carry=st&&!it.length&&pv?unfinished(S.daily[pv]):[];
+  const pv=prevDay(),haveC=new Set(it.map(r=>r.cid||r.id)),carry=st&&pv?unfinished(S.daily[pv]).filter(r=>!haveC.has(r.cid||r.id)):[];
   const rows=it.map((r,i)=>`<tr data-drow="${i}"><td class="n" style="white-space:nowrap">${st?`<button class="dh" data-dh="${i}" aria-label="Kéo để đổi thứ tự" title="Kéo để đổi thứ tự">⠿</button>`:''}${i+1}</td>
-   <td>${st?`<textarea rows="1" data-df="${i}|task" aria-label="Đầu việc">${esc(r.task)}</textarea>`:ro(r.task)}${r.phat?'<span class="tag y" style="display:inline-block;margin-top:4px">Phát sinh</span>':''}</td>
+   <td>${st?`<textarea rows="1" data-df="${i}|task" aria-label="Đầu việc">${esc(r.task)}</textarea>`:ro(r.task)}${r.phat?'<span class="tag y" style="display:inline-block;margin-top:4px">Phát sinh</span>':''}${r.from?`<span class="tag" style="display:inline-block;margin-top:4px;margin-left:4px">Chuyển từ ${dd(r.from)}</span>`:''}</td>
    <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|est"${ec(i,'est')} value="${esc(r.est)}" aria-label="Thời lượng dự kiến (giờ)">`:esc(fh(hrs(r.est)))}</td>
    <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|act"${ec(i,'act')} value="${esc(r.act)}" aria-label="Thời lượng thực tế (giờ)">`:esc(fh(hrs(r.act)))}</td>
    <td>${st?`<textarea rows="1" data-df="${i}|result"${ec(i,'result')} aria-label="Kết quả công việc">${esc(r.result)}</textarea>`:ro(r.result)}</td>
@@ -836,8 +842,8 @@ function dailyClick(e){const t=e.target,q=s=>t.closest(s);let x;
   if(x=q('[data-dgo]')){const n=+x.dataset.dgo;goDay(n?addDays(dDate,n):today());return true}
   if(x=q('[data-dday]')){goDay(x.dataset.dday);scrollTo(0,0);return true}
   if(x=q('[data-dadd]')){D.items.push({id:uid(),task:'',est:'',act:'',result:'',st:'',phat:!!D.planAt});saveD();vDaily();setTimeout(()=>{const a=document.querySelectorAll('[data-df$="|task"]');a.length&&a[a.length-1].focus()},20);return true}
-  if(x=q('[data-ddel]')){if(!x.dataset.armed){x.dataset.armed='1';x.textContent='Xoá?';return true}D.items.splice(+x.dataset.ddel,1);saveD();vDaily();return true}
-  if(x=q('[data-dcarry]')){const pv=prevDay();for(const r of unfinished(S.daily[pv]))D.items.push({id:uid(),task:r.task,est:'',act:'',result:'',st:'',phat:false,from:pv});saveD();vDaily();return true}
+  if(x=q('[data-ddel]')){if(!x.dataset.armed){x.dataset.armed='1';x.textContent='Xoá?';return true}const [rm]=D.items.splice(+x.dataset.ddel,1);if(rm&&rm.cid)(D.dropped=D.dropped||[]).push(rm.cid);saveD();vDaily();return true}
+  if(x=q('[data-dcarry]')){const pv=prevDay();const have=new Set(D.items.map(r=>r.cid||r.id));for(const r of unfinished(S.daily[pv])){const c=r.cid||r.id;if(!have.has(c))D.items.push({id:uid(),cid:c,task:r.task,est:'',act:'',result:'',st:'',phat:false,from:pv})}saveD();vDaily();return true}
   if(x=q('[data-dplan]')){const its=D.items.filter(r=>String(r.task||'').trim());if(!its.length){toast('Chưa có đầu việc nào.');return true}
     const bad=D.items.map((r,i)=>({r,i})).filter(({r})=>String(r.task||'').trim()&&!r.phat&&!hasNum(r.est)).map(({i})=>({i,f:['est']}));if(bad.length){showErr(bad);return true}dErr.clear();
     D.planAt=stamp();for(const r of D.items)r.phat=false;dVer++;flushD(dDate,dVer,true).then(ok=>{if(ok)toast('Đã gửi kế hoạch sáng.')});vDaily();return true}
@@ -1023,7 +1029,7 @@ async function start(C){
   subCol('tasks','tasks',done);subCol('sessions','sessions',done);subCol('aar','aar',done);
   {let f=0;db.collection('drills').onSnapshot(s=>{S.drills=s.docs.map(d=>({...structuredClone(d.data()),id:d.id}));if(!s.metadata.fromCache){dLoaded=true;if(!f){f=1;done()}}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
   {let f=0;db.collection('seen').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());for(const k in S.seen){if(m[k])for(const x in S.seen[k])if((S.seen[k][x]||'')>(m[k][x]||''))m[k][x]=S.seen[k][x]}S.seen=m;seenReady=true;if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}})}
-  {let f=0;db.collection('daily').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.daily=m;if(!dDirty){D=structuredClone(m[dDate]||{date:dDate,items:[]});D.items=D.items||[]}if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
+  {let f=0;db.collection('daily').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.daily=m;dailyLoaded=true;if(!dDirty){D=structuredClone(m[dDate]||{date:dDate,items:[]});D.items=D.items||[]}if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
   {let f=0;db.collection('dailyfb').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.dailyfb=m;if(!fDirty){F=structuredClone(m[dDate]||{c:{}});F.c=F.c||{}}if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
   {let f=0;db.collection('drillwork').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.work=m;if(drillId&&!wDirty){W=structuredClone(m[drillId]||blankW());for(const k of ['ideas','groups','plan'])W[k]=W[k]||[]}if(!s.metadata.fromCache&&!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
 }
