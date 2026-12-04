@@ -769,7 +769,7 @@ document.addEventListener('pointerup',()=>endDrag(true));
 document.addEventListener('pointercancel',()=>endDrag(false));
 document.querySelector('main').addEventListener('input',e=>{const el=e.target;
   if(el.id==='dpick'){if(isDate(el.value)){el.blur();goDay(el.value)}return}
-  if(el.dataset.df&&D&&role==='staff'){const [i,f]=el.dataset.df.split('|');if(D.items[+i]){D.items[+i][f]=el.value;if(el.tagName==='TEXTAREA')grow(el);saveD()}return}
+  if(el.dataset.df&&D&&role==='staff'){const [i,f]=el.dataset.df.split('|');if(D.items[+i]){D.items[+i][f]=el.value;if(dErr.delete(i+'|'+f)){el.style.borderColor='';el.style.boxShadow=''}if(el.tagName==='TEXTAREA')grow(el);saveD()}return}
   if(el.dataset.fb!==undefined&&F&&role==='mgr'){F.c[el.dataset.fb]=el.value;grow(el);saveF();return}
   if(el.dataset.fball!==undefined&&F&&role==='mgr'){F.all=el.value;saveF();return}
 });
@@ -780,6 +780,11 @@ function grow(el){el.style.height='auto';el.style.height=Math.max(38,el.scrollHe
 /* ========== BÁO CÁO CÔNG VIỆC HẰNG NGÀY (dữ liệu: daily, dailyfb) ========== */
 const DST=['','Hoàn thành','Đang làm','Chuyển ngày sau','Hủy'];
 S.daily={};S.dailyfb={};
+const dErr=new Set();const hasNum=v=>String(v??'').trim()!==''&&isFinite(parseFloat(String(v).replace(',','.')))&&parseFloat(String(v).replace(',','.'))>=0;
+const ec=(i,f)=>dErr.has(i+'|'+f)?' style="border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)"':'';
+function showErr(list){dErr.clear();for(const x of list)for(const f of x.f)dErr.add(x.i+'|'+f);vDaily();
+  const lab={est:'thời lượng dự kiến',act:'thời lượng thực tế',result:'kết quả',st:'trạng thái'};
+  toast(list.slice(0,3).map(x=>`Dòng ${x.i+1}: thiếu ${x.f.map(f=>lab[f]).join(', ')}`).join(' · ')+(list.length>3?` · và ${list.length-3} dòng khác`:''))}
 let dDate=today(),D=null,F=null,dDirty=false,fDirty=false,dVer=0,fVer=0,dT=null,fT=null;
 const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const hrs=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)&&n>0?n:0};
@@ -804,10 +809,10 @@ function vDaily(){
   const pv=prevDay(),carry=st&&!it.length&&pv?unfinished(S.daily[pv]):[];
   const rows=it.map((r,i)=>`<tr data-drow="${i}"><td class="n" style="white-space:nowrap">${st?`<button class="dh" data-dh="${i}" aria-label="Kéo để đổi thứ tự" title="Kéo để đổi thứ tự">⠿</button>`:''}${i+1}</td>
    <td>${st?`<textarea rows="1" data-df="${i}|task" aria-label="Đầu việc">${esc(r.task)}</textarea>`:ro(r.task)}${r.phat?'<span class="tag y" style="display:inline-block;margin-top:4px">Phát sinh</span>':''}</td>
-   <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|est" value="${esc(r.est)}" aria-label="Thời lượng dự kiến (giờ)">`:esc(fh(hrs(r.est)))}</td>
-   <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|act" value="${esc(r.act)}" aria-label="Thời lượng thực tế (giờ)">`:esc(fh(hrs(r.act)))}</td>
-   <td>${st?`<textarea rows="1" data-df="${i}|result" aria-label="Kết quả công việc">${esc(r.result)}</textarea>`:ro(r.result)}</td>
-   <td>${st?`<select data-df="${i}|st" aria-label="Trạng thái">${DST.map(x=>`<option value="${x}"${r.st===x?' selected':''}>${x||'—'}</option>`).join('')}</select>`:esc(r.st||'—')}</td>
+   <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|est"${ec(i,'est')} value="${esc(r.est)}" aria-label="Thời lượng dự kiến (giờ)">`:esc(fh(hrs(r.est)))}</td>
+   <td>${st?`<input type="number" min="0" step="0.25" inputmode="decimal" data-df="${i}|act"${ec(i,'act')} value="${esc(r.act)}" aria-label="Thời lượng thực tế (giờ)">`:esc(fh(hrs(r.act)))}</td>
+   <td>${st?`<textarea rows="1" data-df="${i}|result"${ec(i,'result')} aria-label="Kết quả công việc">${esc(r.result)}</textarea>`:ro(r.result)}</td>
+   <td>${st?`<select data-df="${i}|st" style="min-width:165px${dErr.has(i+'|st')?';border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)':''}" aria-label="Trạng thái">${DST.map(x=>`<option value="${x}"${r.st===x?' selected':''}>${x||'—'}</option>`).join('')}</select>`:esc(r.st||'—')}</td>
    <td>${mg?`<textarea rows="1" data-fb="${esc(r.id)}" aria-label="Ý kiến CBQL">${esc(F.c[r.id]||'')}</textarea>`:ro(F.c[r.id])}</td>
    <td>${st?`<button class="btn sm danger" data-ddel="${i}" aria-label="Xoá dòng">×</button>`:''}</td></tr>`).join('');
   const days=Object.keys(S.daily).filter(isDate).sort().reverse().slice(0,14);
@@ -830,10 +835,13 @@ function dailyClick(e){const t=e.target,q=s=>t.closest(s);let x;
   if(x=q('[data-dadd]')){D.items.push({id:uid(),task:'',est:'',act:'',result:'',st:'',phat:!!D.planAt});saveD();vDaily();setTimeout(()=>{const a=document.querySelectorAll('[data-df$="|task"]');a.length&&a[a.length-1].focus()},20);return true}
   if(x=q('[data-ddel]')){if(!x.dataset.armed){x.dataset.armed='1';x.textContent='Xoá?';return true}D.items.splice(+x.dataset.ddel,1);saveD();vDaily();return true}
   if(x=q('[data-dcarry]')){const pv=prevDay();for(const r of unfinished(S.daily[pv]))D.items.push({id:uid(),task:r.task,est:'',act:'',result:'',st:'',phat:false,from:pv});saveD();vDaily();return true}
-  if(x=q('[data-dplan]')){const its=D.items.filter(r=>String(r.task||'').trim());if(!its.length){toast('Chưa có đầu việc nào.');return true}if(its.some(r=>!hrs(r.est))){toast('Còn đầu việc chưa có thời lượng dự kiến.');return true}
+  if(x=q('[data-dplan]')){const its=D.items.filter(r=>String(r.task||'').trim());if(!its.length){toast('Chưa có đầu việc nào.');return true}
+    const bad=D.items.map((r,i)=>({r,i})).filter(({r})=>String(r.task||'').trim()&&!r.phat&&!hasNum(r.est)).map(({i})=>({i,f:['est']}));if(bad.length){showErr(bad);return true}dErr.clear();
     D.planAt=stamp();for(const r of D.items)r.phat=false;dVer++;flushD(dDate,dVer).then(ok=>{if(ok)toast('Đã gửi kế hoạch sáng.')});vDaily();return true}
   if(x=q('[data-dreport]')){const its=D.items.filter(r=>String(r.task||'').trim()&&r.st!=='Hủy');if(!its.length){toast('Chưa có đầu việc nào.');return true}
-    const miss=its.filter(r=>!hrs(r.act)||!String(r.result||'').trim()||!r.st).length;if(miss){toast(`Còn ${miss} đầu việc chưa đủ thời lượng thực tế, kết quả hoặc trạng thái.`);return true}
+    const bad=[];D.items.forEach((r,i)=>{if(!String(r.task||'').trim()||r.st==='Hủy')return;const f=[];
+      if(!r.st)f.push('st');if(['Hoàn thành','Đang làm'].includes(r.st)&&!hasNum(r.act))f.push('act');if(!String(r.result||'').trim())f.push('result');if(f.length)bad.push({i,f})});
+    if(bad.length){showErr(bad);return true}dErr.clear();
     D.reportAt=stamp();dVer++;flushD(dDate,dVer).then(ok=>{if(ok)toast('Đã gửi báo cáo cuối ngày.')});vDaily();return true}
   return false}
 
