@@ -839,7 +839,7 @@ function vDaily(){
   <div class="sec"><h2 style="margin-bottom:10px">14 ngày gần nhất</h2>${days.length?`<div class="scroll"><table class="stack"><thead><tr><th>Ngày</th><th class="n">Đầu việc</th><th class="n">Phát sinh</th><th class="n">Dự kiến</th><th class="n">Thực tế</th><th>KH sáng</th><th>BC cuối ngày</th><th>Ý kiến</th></tr></thead><tbody>${hist}</tbody></table></div>`:'<p class="mut">Chưa có dữ liệu.</p>'}</div>`);
 }
 function dailyClick(e){const t=e.target,q=s=>t.closest(s);let x;
-  if(x=q('[data-dgo]')){const n=+x.dataset.dgo;goDay(n?addDays(dDate,n):today());return true}
+  if(x=q('[data-dgo]')){const n=+x.dataset.dgo;let s=n?addDays(dDate,n):today();if(n&&new Date(s+'T00:00:00').getDay()===0)s=addDays(s,n);goDay(s);return true}
   if(x=q('[data-dday]')){goDay(x.dataset.dday);scrollTo(0,0);return true}
   if(x=q('[data-dadd]')){D.items.push({id:uid(),task:'',est:'',act:'',result:'',st:'',phat:!!D.planAt});saveD();vDaily();setTimeout(()=>{const a=document.querySelectorAll('[data-df$="|task"]');a.length&&a[a.length-1].focus()},20);return true}
   if(x=q('[data-ddel]')){if(!x.dataset.armed){x.dataset.armed='1';x.textContent='Xoá?';return true}const [rm]=D.items.splice(+x.dataset.ddel,1);if(rm&&rm.cid)(D.dropped=D.dropped||[]).push(rm.cid);saveD();vDaily();return true}
