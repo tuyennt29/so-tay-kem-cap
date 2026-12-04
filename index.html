@@ -46,6 +46,8 @@ nav.tabs.sub a{font-size:14px;padding:8px 12px}
 .dh:focus-visible{outline:3px solid var(--blue)}
 tr.dover>td{box-shadow:inset 0 3px 0 var(--ink)}tr.dover.after>td{box-shadow:inset 0 -3px 0 var(--ink)}
 tr.dmoving{opacity:.45}
+.bdg{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:99px;background:#e5322d;color:#fff;font:800 11px/16px Manrope,sans-serif;text-align:center;vertical-align:2px}
+.ndot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5322d;margin-right:6px;vertical-align:1px}
 .dbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dbar input[type=date]{width:auto}
 .plan input[type=number]{width:90px}
@@ -362,7 +364,8 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 function setSync(t,k){$('#sync').textContent=t;$('#syncdot').className='dot '+(k||'')}
 
 const q={};
-function save(path,data){
+function save(path,data,ev){
+  if(ev===undefined)ev=EVP.some(x=>path.startsWith(x));if(ev)data={...data,ntf:{e:1,by:me(),at:new Date().toISOString()}};
   if(!db){toast('Chưa kết nối được kho dữ liệu, chưa lưu.');return Promise.resolve(false)}
   if(!canWrite){toast('Bạn đang ở quyền chỉ xem, chưa lưu được.');return Promise.resolve(false)}
   q[path]=(q[path]||Promise.resolve(true)).then(()=>db.doc(path).set(data)).then(()=>true,e=>{
@@ -446,7 +449,7 @@ function vTasks(){
    <button class="btn pri" data-act="newtask">${role==='mgr'?'＋ Giao việc (brief)':'＋ Đề xuất việc'}</button></div></div>
    <div class="board">${cols}</div>`);
 }
-function card(t){return `<button class="tcard" data-task="${esc(t.id)}"><b>${esc(t.title)}</b><span class="meta"><span class="tag">${esc(AN[t.area]||'')}</span>${t.due?`<span class="tag${overdue(t)?' bad':''}">Hạn ${dd(t.due)}</span>`:''}${t.source==='tu_de_xuat'?'<span class="tag y">Tự đề xuất</span>':''}${+t.lvl?`<span class="tag">M${+t.lvl}</span>`:''}${+t.rev?`<span class="tag">Sửa ${+t.rev}</span>`:''}${t.quality?`<span class="tag ok">${+t.quality}/5</span>`:''}</span></button>`}
+function card(t){return `<button class="tcard" data-task="${esc(t.id)}"><b>${unread('t:'+t.id,t)?DOT:''}${esc(t.title)}</b><span class="meta"><span class="tag">${esc(AN[t.area]||'')}</span>${t.due?`<span class="tag${overdue(t)?' bad':''}">Hạn ${dd(t.due)}</span>`:''}${t.source==='tu_de_xuat'?'<span class="tag y">Tự đề xuất</span>':''}${+t.lvl?`<span class="tag">M${+t.lvl}</span>`:''}${+t.rev?`<span class="tag">Sửa ${+t.rev}</span>`:''}${t.quality?`<span class="tag ok">${+t.quality}/5</span>`:''}</span></button>`}
 
 const briefFields=(t={})=>[
   {k:'title',l:'Tên việc',v:t.title,full:1},
@@ -465,7 +468,7 @@ function newTask(){
      return save('tasks/'+id,{title:v.title.trim(),area:v.area,due:v.due||'',goal:v.goal,aud:v.aud,lvl,out:v.out,crit:v.crit,status:'moi',source:mg?'giao':'tu_de_xuat',rev:0,createdAt:today(),log:[{at:stamp(),by:role,t:mg?'Giao việc':'Đề xuất việc'}]})}}]});
 }
 function openTask(id){
-  const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  const t=S.tasks.find(x=>x.id===id);if(!t)return;openTaskId=id;autoSeen();badges();vTasks();
   const mg=role==='mgr',s=t.status,lvl=+t.lvl||0;
   const ro=(l,v)=>v?`<div><b>${l}</b><p>${esc(v)}</p></div>`:'';
   let info=`<div class="info"><div class="meta" style="margin-bottom:10px"><span class="tag">${esc(ST[s]||'')}</span><span class="tag">${esc(AN[t.area]||'')}</span>${t.due?`<span class="tag${overdue(t)?' bad':''}">Hạn ${dd(t.due)}</span>`:''}<span class="tag">${t.source==='tu_de_xuat'?'Nhân viên tự đề xuất':'Quản lý giao'}</span>${lvl?`<span class="tag">M${lvl} · ${DELEG[lvl]}</span>`:''}${+t.rev?`<span class="tag">Đã sửa ${+t.rev} lần</span>`:''}</div>
@@ -506,7 +509,7 @@ function vSessions(){
   const ss=S.sessions.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const kv=(l,v)=>`<div><b>${l}</b><p>${v?esc(v):'<span class="mut">—</span>'}</p></div>`;
   paint('#v-mot-mot',`<div class="bar"><div><h2>1:1 hằng tuần</h2><p class="mut sm">30 phút/tuần. Nhân viên điền báo cáo tuần trước buổi; trong buổi hai người ghi GROW.</p></div><button class="btn pri" data-act="newsession">＋ Buổi 1:1 mới</button></div>
-  ${ss.map(s=>`<article class="entry"><div class="eh"><h3>Buổi ${dd(s.date)}${isDate(S.cfg.start)&&isDate(s.date)?` · Tuần ${Math.max(1,Math.floor(diff(S.cfg.start,s.date)/7)+1)}`:''}</h3><button class="btn sm" data-sess="${esc(s.id)}">Mở / cập nhật</button></div>
+  ${ss.map(s=>`<article class="entry"><div class="eh"><h3>${unread('s:'+s.id,s)?DOT:''}Buổi ${dd(s.date)}${isDate(S.cfg.start)&&isDate(s.date)?` · Tuần ${Math.max(1,Math.floor(diff(S.cfg.start,s.date)/7)+1)}`:''}</h3><button class="btn sm" data-sess="${esc(s.id)}">Mở / cập nhật</button></div>
    <p class="sm mut" style="margin-bottom:6px"><b>Báo cáo tuần của nhân viên</b></p><div class="kv">${kv('Tình trạng',s.st)}${kv('Nguyên nhân',s.rs)}${kv('Giải pháp',s.so)}${kv('Thời hạn / kế hoạch tuần tới',s.tl)}</div>
    <p class="sm mut" style="margin:14px 0 6px"><b>Coaching GROW</b></p><div class="kv">${kv('Mục tiêu',s.g)}${kv('Thực trạng',s.r)}${kv('Phương án',s.o)}${kv('Cam kết',s.w)}</div>
    ${s.mfb||s.focus?`<p class="sm mut" style="margin:14px 0 6px"><b>Quản lý</b></p><div class="kv">${kv('Nhận xét',s.mfb)}${kv('Trọng tâm tuần tới',s.focus)}</div>`:''}</article>`).join('')||'<div class="empty">Chưa có buổi 1:1 nào. Tạo buổi đầu tiên: buổi chẩn đoán 45 phút.</div>'}`);
@@ -534,7 +537,7 @@ function vAar(){
   const xs=S.aar.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const kv=(l,v)=>`<div><b>${l}</b><p>${v?esc(v):'<span class="mut">—</span>'}</p></div>`;
   paint('#v-rut-kinh-nghiem',`<div class="bar"><div><h2>Rút kinh nghiệm sau hoạt động</h2><p class="mut sm">15 phút sau mỗi khóa học, sự kiện, buổi làm việc với Vùng. Nhân viên điền trước, quản lý bổ sung.</p></div><button class="btn pri" data-act="newaar">＋ Phiếu mới</button></div>
-  ${xs.map(x=>`<article class="entry"><div class="eh"><h3>${esc(x.act)} <span class="mut sm">· ${dd(x.date)}</span></h3><button class="btn sm" data-aar="${esc(x.id)}">Mở / cập nhật</button></div><div class="kv">${kv('Dự kiến điều gì',x.exp)}${kv('Thực tế ra sao',x.real)}${kv('Vì sao khác',x.why)}${kv('Lần sau làm gì',x.next)}${x.mgr?kv('Góp ý của quản lý',x.mgr):''}</div></article>`).join('')||'<div class="empty">Chưa có phiếu rút kinh nghiệm nào.</div>'}`);
+  ${xs.map(x=>`<article class="entry"><div class="eh"><h3>${unread('a:'+x.id,x)?DOT:''}${esc(x.act)} <span class="mut sm">· ${dd(x.date)}</span></h3><button class="btn sm" data-aar="${esc(x.id)}">Mở / cập nhật</button></div><div class="kv">${kv('Dự kiến điều gì',x.exp)}${kv('Thực tế ra sao',x.real)}${kv('Vì sao khác',x.why)}${kv('Lần sau làm gì',x.next)}${x.mgr?kv('Góp ý của quản lý',x.mgr):''}</div></article>`).join('')||'<div class="empty">Chưa có phiếu rút kinh nghiệm nào.</div>'}`);
 }
 function openAar(id){const x=id?S.aar.find(y=>y.id===id):{date:today()};if(!x)return;
   openForm({title:id?'Phiếu rút kinh nghiệm':'Phiếu rút kinh nghiệm mới',fields:[
@@ -589,7 +592,7 @@ function fieldHtml(f){
   return `<div class="f${f.full?' full':''}"><label for="${id}">${esc(f.l)}</label>${ctl}${f.h?`<div class="h">${esc(f.h)}</div>`:''}</div>`;
 }
 let lastFocus=null;
-function closeModal(){const m=$('#modal');m.hidden=true;m.innerHTML='';document.body.classList.remove('lock');if(document.querySelector('.view[data-stale]'))renderAll();lastFocus&&lastFocus.focus&&lastFocus.focus()}
+function closeModal(){openTaskId=null;const m=$('#modal');m.hidden=true;m.innerHTML='';document.body.classList.remove('lock');if(document.querySelector('.view[data-stale]'))renderAll();lastFocus&&lastFocus.focus&&lastFocus.focus()}
 function openForm(o){
   lastFocus=document.activeElement;const m=$('#modal');
   m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="sh-h"><h2 id="mt">${esc(o.title)}</h2><button class="x" data-x aria-label="Đóng">×</button></div>${o.info||''}<form id="mf" class="fg">${(o.fields||[]).map(fieldHtml).join('')}<div class="acts full">${(o.actions||[]).map((a,i)=>`<button type="button" class="btn ${a.kind||''}" data-a="${i}">${esc(a.label)}</button>`).join('')}</div></form></div>`;
@@ -627,9 +630,9 @@ function dStatus(d){const w=S.work[d.id],fb=d.fb||{};
   if(w&&w.submittedAt)return fb.at&&fb.at>=w.submittedAt?['Đã nhận xét','ok']:['Đã nộp — chờ nhận xét','y'];
   if(w&&((w.ideas||[]).length||(w.groups||[]).length))return['Đang làm',''];return['Mới giao',''];}
 function saveW(){if(!drillId||!W)return;wDirty=true;const v=++wVer,id=drillId;clearTimeout(wTimer);wTimer=setTimeout(()=>flushW(id,v),700)}
-function flushW(id,v){clearTimeout(wTimer);if(id!==drillId||!W)return Promise.resolve(false);const data=structuredClone(W);data.updatedAt=stamp();
-  return save('drillwork/'+id,data).then(ok=>{if(v===wVer)wDirty=false;return ok})}
-function openDrill(id){if(drillId&&wDirty)flushW(drillId,wVer);drillId=id;W=structuredClone(S.work[id]||blankW());for(const k of ['ideas','groups','plan'])W[k]=W[k]||[];wDirty=false;sel.clear();palFor=null;step='td';vDrill();scrollTo(0,0)}
+function flushW(id,v,ev){clearTimeout(wTimer);if(id!==drillId||!W)return Promise.resolve(false);const data=structuredClone(W);data.updatedAt=stamp();
+  return save('drillwork/'+id,data,!!ev).then(ok=>{if(v===wVer)wDirty=false;return ok})}
+function openDrill(id){if(drillId&&wDirty)flushW(drillId,wVer);drillId=id;W=structuredClone(S.work[id]||blankW());for(const k of ['ideas','groups','plan'])W[k]=W[k]||[];wDirty=false;sel.clear();palFor=null;step='td';renderAll();scrollTo(0,0)}
 const idea=id=>W.ideas.find(x=>x.id===id);
 const placed=()=>new Set(W.groups.flatMap(g=>g.cards||[]));
 
@@ -639,7 +642,7 @@ function vDrill(){
     const ds=S.drills.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
     return paint('#v-luyen-tu-duy',`<div class="bar"><div><h2>Thị Dung luyện Tư duy – Quy hoạch – Kế hoạch</h2><p class="mut sm">Mỗi đề bài đi qua 3 bước: <b>Nghĩ rộng</b> → <b>Xếp gọn</b> → <b>Làm thật</b>.</p></div>${role==='mgr'?'<button class="btn pri" data-dact="newdrill">＋ Giao đề bài</button>':''}</div>
     ${ds.length?`<div class="grid drills">${ds.map(d=>{const w=S.work[d.id]||{},[st,k]=dStatus(d),rows=(w.plan||[]).reduce((s,x)=>s+(x.rows||[]).length,0),fb=d.fb||{},sc=['td','qh','kh'].map(p=>+fb['s_'+p]).filter(Boolean);
-      return `<button class="dcard" data-drill="${esc(d.id)}"><span class="meta"><span class="tag ${k}">${st}</span>${d.due?`<span class="tag${isDate(d.due)&&d.due<today()&&!w.submittedAt?' bad':''}">Hạn ${dd(d.due)}</span>`:''}</span><h3>${esc(d.title)}</h3><span class="mut sm">${(w.ideas||[]).length} ý · ${(w.groups||[]).length} nhóm · ${rows} đầu việc${sc.length?` · Điểm TB ${num(sc.reduce((a,b)=>a+b,0)/sc.length)}/5`:''}</span></button>`}).join('')}</div>`
+      return `<button class="dcard" data-drill="${esc(d.id)}"><span class="meta">${unread('d:'+d.id,d,S.work[d.id])?'<span class="tag" style="background:#e5322d;color:#fff;border-color:#e5322d">Mới</span>':''}<span class="tag ${k}">${st}</span>${d.due?`<span class="tag${isDate(d.due)&&d.due<today()&&!w.submittedAt?' bad':''}">Hạn ${dd(d.due)}</span>`:''}</span><h3>${esc(d.title)}</h3><span class="mut sm">${(w.ideas||[]).length} ý · ${(w.groups||[]).length} nhóm · ${rows} đầu việc${sc.length?` · Điểm TB ${num(sc.reduce((a,b)=>a+b,0)/sc.length)}/5`:''}</span></button>`}).join('')}</div>`
     :`<div class="empty">${role==='mgr'?'Chưa có đề bài nào. Bấm <b>Giao đề bài</b> để bắt đầu — chọn một tình huống thật, vừa sức, làm trong 1–3 ngày.':'Chưa có đề bài nào. Khi anh giao đề, đề sẽ hiện ở đây.'}</div>`}`);
   }
   const d=S.drills.find(x=>x.id===drillId)||{title:'',id:drillId},[st,sk]=dStatus(d),ed=canW();
@@ -751,7 +754,7 @@ function drillClick(e){
     case 'copy':{const txt=planRows().out.map(r=>r.map(c=>String(c).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n');
       navigator.clipboard.writeText(txt).then(()=>toast('Đã sao chép. Dán thẳng vào Excel là ra bảng.'),()=>toast('Trình duyệt chặn sao chép.'));break}
     case 'xlsx':exportXlsx();break;
-    case 'submit':if(!W.ideas.length){toast('Phương án chưa có nội dung.');break}W.submittedAt=stamp();wDirty=true;flushW(drillId,++wVer).then(ok=>{if(ok)toast('Đã nộp phương án.');vDrill()});break;
+    case 'submit':if(!W.ideas.length){toast('Phương án chưa có nội dung.');break}W.submittedAt=stamp();wDirty=true;flushW(drillId,++wVer,true).then(ok=>{if(ok)toast('Đã nộp phương án.');vDrill()});break;
   }
   return true;
 }
@@ -794,10 +797,10 @@ const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Th�
 const wd=s=>WD[new Date(s+'T00:00:00').getDay()];
 function loadDay(){if(!dDirty||!D){D=structuredClone(S.daily[dDate]||{date:dDate,items:[]});D.items=D.items||[]}if(!fDirty||!F){F=structuredClone(S.dailyfb[dDate]||{c:{}});F.c=F.c||{}}}
 function saveD(){dDirty=true;const v=++dVer,date=dDate;clearTimeout(dT);dT=setTimeout(()=>flushD(date,v),700)}
-function flushD(date,v){clearTimeout(dT);if(date!==dDate||!D)return Promise.resolve(false);const x=structuredClone(D);x.date=date;x.updatedAt=stamp();return save('daily/'+date,x).then(ok=>{if(v===dVer)dDirty=false;return ok})}
+function flushD(date,v,ev){clearTimeout(dT);if(date!==dDate||!D)return Promise.resolve(false);const x=structuredClone(D);x.date=date;x.updatedAt=stamp();return save('daily/'+date,x,!!ev).then(ok=>{if(v===dVer)dDirty=false;return ok})}
 function saveF(){fDirty=true;const v=++fVer,date=dDate;clearTimeout(fT);fT=setTimeout(()=>flushF(date,v),700)}
 function flushF(date,v){clearTimeout(fT);if(date!==dDate||!F)return Promise.resolve(false);const x=structuredClone(F);x.at=stamp();return save('dailyfb/'+date,x).then(ok=>{if(v===fVer)fDirty=false;return ok})}
-function goDay(s){if(!isDate(s))return;if(dDirty)flushD(dDate,dVer);if(fDirty)flushF(dDate,fVer);dDate=s;dDirty=fDirty=false;D=F=null;loadDay();vDaily()}
+function goDay(s){if(!isDate(s))return;if(dDirty)flushD(dDate,dVer);if(fDirty)flushF(dDate,fVer);dDate=s;dDirty=fDirty=false;D=F=null;loadDay();renderAll()}
 const unfinished=d=>(d&&d.items||[]).filter(r=>String(r.task||'').trim()&&!['Hoàn thành','Hủy'].includes(r.st));
 function prevDay(){return Object.keys(S.daily).filter(k=>k<dDate&&isDate(k)).sort().pop()}
 const hasFb=f=>f&&((f.all&&f.all.trim())||Object.values(f.c||{}).some(x=>String(x||'').trim()));
@@ -817,7 +820,7 @@ function vDaily(){
    <td>${st?`<button class="btn sm danger" data-ddel="${i}" aria-label="Xoá dòng">×</button>`:''}</td></tr>`).join('');
   const days=Object.keys(S.daily).filter(isDate).sort().reverse().slice(0,14);
   const hist=days.map(k=>{const d=S.daily[k],its=d.items||[],e=its.reduce((a,r)=>a+hrs(r.est),0),a=its.reduce((x,r)=>x+hrs(r.act),0);
-    return `<tr><td><button class="link" data-dday="${k}" style="all:unset;cursor:pointer;font-weight:700">${wd(k)}, ${dd(k)}</button></td><td class="n">${its.length}</td><td class="n">${its.filter(r=>r.phat).length}</td><td class="n">${esc(fh(e))}</td><td class="n">${esc(fh(a))}</td><td>${d.planAt?esc(tm(d.planAt)):'<span class="bad">Chưa</span>'}</td><td>${d.reportAt?esc(tm(d.reportAt)):'<span class="bad">Chưa</span>'}</td><td>${hasFb(S.dailyfb[k])?'Có':'—'}</td></tr>`}).join('');
+    return `<tr><td><button class="link" data-dday="${k}" style="all:unset;cursor:pointer;font-weight:700">${unread('r:'+k,S.daily[k],S.dailyfb[k])?DOT:''}${wd(k)}, ${dd(k)}</button></td><td class="n">${its.length}</td><td class="n">${its.filter(r=>r.phat).length}</td><td class="n">${esc(fh(e))}</td><td class="n">${esc(fh(a))}</td><td>${d.planAt?esc(tm(d.planAt)):'<span class="bad">Chưa</span>'}</td><td>${d.reportAt?esc(tm(d.reportAt)):'<span class="bad">Chưa</span>'}</td><td>${hasFb(S.dailyfb[k])?'Có':'—'}</td></tr>`}).join('');
   setTimeout(()=>document.querySelectorAll('#v-bao-cao-ngay textarea').forEach(grow),0);
   paint('#v-bao-cao-ngay',`<div class="bar"><div><h2>Báo cáo công việc hằng ngày</h2><p class="mut sm"><b>Sáng:</b> ghi đầu việc và thời lượng dự kiến → <b>Gửi kế hoạch sáng</b>. <b>Chiều/cuối ngày:</b> điền thời lượng thực tế, kết quả, trạng thái → <b>Gửi báo cáo cuối ngày</b>. Việc thêm sau khi đã gửi kế hoạch sáng được tự đánh dấu <b>Phát sinh</b>.</p></div>
    <div class="dbar"><button class="btn sm" data-dgo="-1" aria-label="Ngày trước">‹</button><input type="date" id="dpick" value="${dDate}" aria-label="Chọn ngày"><button class="btn sm" data-dgo="1" aria-label="Ngày sau">›</button>${dDate!==today()?'<button class="btn sm" data-dgo="0">Hôm nay</button>':''}</div></div>
@@ -837,12 +840,12 @@ function dailyClick(e){const t=e.target,q=s=>t.closest(s);let x;
   if(x=q('[data-dcarry]')){const pv=prevDay();for(const r of unfinished(S.daily[pv]))D.items.push({id:uid(),task:r.task,est:'',act:'',result:'',st:'',phat:false,from:pv});saveD();vDaily();return true}
   if(x=q('[data-dplan]')){const its=D.items.filter(r=>String(r.task||'').trim());if(!its.length){toast('Chưa có đầu việc nào.');return true}
     const bad=D.items.map((r,i)=>({r,i})).filter(({r})=>String(r.task||'').trim()&&!r.phat&&!hasNum(r.est)).map(({i})=>({i,f:['est']}));if(bad.length){showErr(bad);return true}dErr.clear();
-    D.planAt=stamp();for(const r of D.items)r.phat=false;dVer++;flushD(dDate,dVer).then(ok=>{if(ok)toast('Đã gửi kế hoạch sáng.')});vDaily();return true}
+    D.planAt=stamp();for(const r of D.items)r.phat=false;dVer++;flushD(dDate,dVer,true).then(ok=>{if(ok)toast('Đã gửi kế hoạch sáng.')});vDaily();return true}
   if(x=q('[data-dreport]')){const its=D.items.filter(r=>String(r.task||'').trim()&&r.st!=='Hủy');if(!its.length){toast('Chưa có đầu việc nào.');return true}
     const bad=[];D.items.forEach((r,i)=>{if(!String(r.task||'').trim()||r.st==='Hủy')return;const f=[];
       if(!r.st)f.push('st');if(['Hoàn thành','Đang làm'].includes(r.st)&&!hasNum(r.act))f.push('act');if(!String(r.result||'').trim())f.push('result');if(f.length)bad.push({i,f})});
     if(bad.length){showErr(bad);return true}dErr.clear();
-    D.reportAt=stamp();dVer++;flushD(dDate,dVer).then(ok=>{if(ok)toast('Đã gửi báo cáo cuối ngày.')});vDaily();return true}
+    D.reportAt=stamp();dVer++;flushD(dDate,dVer,true).then(ok=>{if(ok)toast('Đã gửi báo cáo cuối ngày.')});vDaily();return true}
   return false}
 
 let rd=null;
@@ -855,6 +858,37 @@ function endRd(ok){if(!rd)return;const r=rd;rd=null;for(const x of document.quer
 document.addEventListener('pointerup',()=>endRd(true));document.addEventListener('pointercancel',()=>endRd(false));
 document.addEventListener('keydown',e=>{const hd=e.target.closest&&e.target.closest('[data-dh]');if(!hd||!D||role!=='staff'||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
   const i=+hd.dataset.dh,j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=D.items.length)return;[D.items[i],D.items[j]]=[D.items[j],D.items[i]];saveD();vDaily();setTimeout(()=>{const n=document.querySelector(`[data-dh="${j}"]`);n&&n.focus()},0)});
+
+/* ========== THÔNG BÁO CẬP NHẬT ========== */
+const EVP=['drills/','dailyfb/','tasks/','sessions/','aar/','assess/','road/'];
+const DOT='<span class="ndot" aria-label="Có cập nhật mới" title="Có cập nhật mới"></span>';
+const me=()=>remoteWho||(role==='mgr'?'TT':'TD');
+S.seen={};let seenReady=false,openTaskId=null,seenT=null;
+function unread(key,...docs){if(!seenReady)return false;const s=S.seen[me()]||{},m=me();return docs.some(d=>{const n=d&&d.ntf;return n&&n.by&&n.by!==m&&n.at&&n.at>(s[key]||'')})}
+function markSeen(key,...docs){if(!seenReady||!db||!canWrite)return;let mx='';for(const d of docs){const n=d&&d.ntf;if(n&&n.at&&n.at>mx)mx=n.at}
+  const s=S.seen[me()]||(S.seen[me()]={});if(mx&&mx>(s[key]||'')){s[key]=mx;const who=me();clearTimeout(seenT);seenT=setTimeout(()=>save('seen/'+who,{...S.seen[who]},false),400)}}
+function curView(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'luyen-tu-duy'}
+function autoSeen(){if(!seenReady||document.hidden)return;const v=curView();
+  if(v==='luyen-tu-duy'&&drillId)markSeen('d:'+drillId,S.drills.find(d=>d.id===drillId),S.work[drillId]);
+  if(v==='bao-cao-ngay')markSeen('r:'+dDate,S.daily[dDate],S.dailyfb[dDate]);
+  if(v==='mot-mot')S.sessions.forEach(s=>markSeen('s:'+s.id,s));
+  if(v==='rut-kinh-nghiem')S.aar.forEach(a=>markSeen('a:'+a.id,a));
+  if(v==='nang-luc')markSeen('assess',S.assess);
+  if(v==='lo-trinh')markSeen('road',S.road);
+  if(openTaskId)markSeen('t:'+openTaskId,S.tasks.find(t=>t.id===openTaskId))}
+function counts(){const c={};
+  c.ltd=S.drills.filter(d=>unread('d:'+d.id,d,S.work[d.id])).length;
+  c.bc=[...new Set([...Object.keys(S.daily),...Object.keys(S.dailyfb)])].filter(k=>unread('r:'+k,S.daily[k],S.dailyfb[k])).length;
+  c['giao-viec']=S.tasks.filter(t=>unread('t:'+t.id,t)).length;
+  c['mot-mot']=S.sessions.filter(s=>unread('s:'+s.id,s)).length;
+  c['rut-kinh-nghiem']=S.aar.filter(a=>unread('a:'+a.id,a)).length;
+  c['nang-luc']=unread('assess',S.assess)?1:0;c['lo-trinh']=unread('road',S.road)?1:0;
+  c.st=c['giao-viec']+c['mot-mot']+c['rut-kinh-nghiem']+c['nang-luc']+c['lo-trinh'];return c}
+function badges(){const c=counts();const set=(a,n)=>{let b=a.querySelector('.bdg');if(n){if(!b){b=document.createElement('span');b.className='bdg';a.appendChild(b)}b.textContent=n>99?'99+':n;b.setAttribute('aria-label',n+' cập nhật mới')}else if(b)b.remove()};
+  for(const a of document.querySelectorAll('nav.tabs.main a'))set(a,c[a.dataset.g]||0);
+  for(const a of document.querySelectorAll('nav.tabs.sub a'))set(a,c[a.getAttribute('href').slice(1)]||0);
+  const t=(c.ltd||0)+(c.bc||0)+(c.st||0);document.title=(t?`(${t}) `:'')+'Sổ tay kèm cặp 90 ngày'}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoSeen();badges()}});
 
 /* ---------- events ---------- */
 document.querySelector('main').addEventListener('click',e=>{
@@ -881,12 +915,12 @@ document.querySelector('main').addEventListener('change',e=>{
 const VIEWS=['luyen-tu-duy','bao-cao-ngay','tong-quan','giao-viec','mot-mot','rut-kinh-nghiem','nang-luc','lo-trinh','cong-cu'];
 function route(){const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'luyen-tu-duy',g=v==='luyen-tu-duy'?'ltd':v==='bao-cao-ngay'?'bc':'st';
   for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
-  $('#subnav').hidden=g!=='st';
+  $('#subnav').hidden=g!=='st';autoSeen();badges();
   for(const a of document.querySelectorAll('nav.tabs.main a'))a.dataset.g===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   for(const a of document.querySelectorAll('nav.tabs.sub a'))a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
 addEventListener('hashchange',route);
 
-function renderAll(){header();vOverview();vTasks();vSessions();vAar();vAssess();vRoad();vDrill();vDaily()}
+function renderAll(){autoSeen();badges();header();vOverview();vTasks();vSessions();vAar();vAssess();vRoad();vDrill();vDaily()}
 route();renderAll();
 
 /* ---------- data ---------- */
@@ -983,11 +1017,12 @@ async function start(C){
   try{db=await C.use('db')}catch(e){db=null}
   if(!db){clearTimeout(tm);setSync('Không có kho dữ liệu (cần đăng nhập Claude)','warn');renderAll();return}
   try{dl=await C.use('downloads')}catch(e){dl=null}
-  let n=10;const done=()=>{if(--n===0){clearTimeout(tm);setSync(localMode?'Lưu trên máy này':'Đã đồng bộ','ok')}};
+  let n=11;const done=()=>{if(--n===0){clearTimeout(tm);setSync(localMode?'Lưu trên máy này':'Đã đồng bộ','ok')}};
   renderAll();
   subDoc('cfg/main','cfg',done);subDoc('road/main','road',done);subDoc('assess/main','assess',done);
   subCol('tasks','tasks',done);subCol('sessions','sessions',done);subCol('aar','aar',done);
   {let f=0;db.collection('drills').onSnapshot(s=>{S.drills=s.docs.map(d=>({...structuredClone(d.data()),id:d.id}));if(!s.metadata.fromCache){dLoaded=true;if(!f){f=1;done()}}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
+  {let f=0;db.collection('seen').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());for(const k in S.seen){if(m[k])for(const x in S.seen[k])if((S.seen[k][x]||'')>(m[k][x]||''))m[k][x]=S.seen[k][x]}S.seen=m;seenReady=true;if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}})}
   {let f=0;db.collection('daily').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.daily=m;if(!dDirty){D=structuredClone(m[dDate]||{date:dDate,items:[]});D.items=D.items||[]}if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
   {let f=0;db.collection('dailyfb').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.dailyfb=m;if(!fDirty){F=structuredClone(m[dDate]||{c:{}});F.c=F.c||{}}if(!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}
   {let f=0;db.collection('drillwork').onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());S.work=m;if(drillId&&!wDirty){W=structuredClone(m[drillId]||blankW());for(const k of ['ideas','groups','plan'])W[k]=W[k]||[]}if(!s.metadata.fromCache&&!f){f=1;done()}renderAll()},e=>{if(!f){f=1;done()}setSync('Lỗi đồng bộ ('+(e&&e.code)+')','warn')})}

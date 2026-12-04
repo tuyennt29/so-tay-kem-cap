@@ -107,6 +107,11 @@ export async function onRequest({ request: req, env, params }) {
     if (seg === 'doc' && m === 'PUT') {
       let b; try { b = await req.json(); } catch (e) { b = {}; }
       if (!validPath(b.path) || !b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return J({ error: 'Dữ liệu không hợp lệ' }, 400);
+      // Dấu "cập nhật mới": chỉ máy chủ ghi người và thời điểm; lần lưu thường giữ nguyên dấu cũ
+      const cur = await env.DB.prepare('SELECT data FROM docs WHERE path = ?').bind(b.path).first();
+      let old = null; try { old = cur ? JSON.parse(cur.data).ntf || null : null; } catch (e) {}
+      if (b.data.ntf && b.data.ntf.e === 1) b.data.ntf = { by: u, at: new Date().toISOString() };
+      else if (old) b.data.ntf = old; else delete b.data.ntf;
       const s = JSON.stringify(b.data);
       if (s.length > 262144) return J({ error: 'Dữ liệu quá lớn' }, 400);
       await env.DB.batch([env.DB.prepare('INSERT INTO docs (path, data, updated) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(b.path, s, Date.now()), bump(env.DB)]);
